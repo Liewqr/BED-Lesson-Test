@@ -1,5 +1,10 @@
+require('dotenv').config();
+
 const express = require('express');
 const app = express();
+const sql = require('mssql');
+app.use(express.json()); // needed for req.body when enabled
+
 
 
 app.get('/', (req, res) => {
@@ -16,16 +21,251 @@ app.get('/categories', (req, res) => {
 
 app.get('/about', (req, res) => {
     res.send('Hi, My name is Qi Rui and i am currently in Ngee Ann Polytechnic studying Information technology. This is my first API.');
-})
-
-
-app.post('/echo/:id', (req, res) => {
-    console.log('id ', req.params);
-    console.log('query ', req.query);
-    console.log('body ', req.body);
-    res.status(200).json({ ok: true });
-    
 });
+
+const dbConfig = {
+    server: process.env.DB_SERVER,
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,  
+    password: process.env.DB_PASSWORD,       
+    options: {
+        trustServerCertificate: true
+    }
+};
+
+app.get("/authors", async(req, res) => {
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const sqlQuery = "SELECT AuthorID, Name FROM Author";
+        const request = connection.request();
+        const result = await request.query(sqlQuery);
+        res.json(result.recordset);
+    } catch(err){
+        console.error("DETAILED ERROR:", err);
+        res.status(500).json({ error: "Database error" });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+app.get('/authors/:id', async(req, res) => {
+    const authorID = parseInt(req.params.id);
+    if (isNaN(authorID)) {
+        return res.status(400).json({ error: 'Invalid id'});
+    }
+
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', authorID);
+        const sqlQuery = "SELECT AuthorID, Name FROM Author WHERE AuthorID = @id";
+        const result = await request.query(sqlQuery);
+
+        if (result.recordset.length === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(200).json(result.recordset[0]);
+    } catch (err) {
+        console.error("DETAILED ERROR:", err);
+        res.status(500).json({ error: 'Database error'});
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.post("/authors", async (req, res) => {
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input("id", req.body.id);
+        request.input("name", req.body.name);
+        const sqlQuery = `INSERT INTO Author (AuthorID, Name)
+                        OUTPUT INSERTED.* 
+                        VALUES (@id, @name)`;
+        const result = await request.query(sqlQuery);
+        res.status(201).json(result.recordset[0]);
+    } catch (err) {
+        res.status(500).json({ error: "Database error" });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.put('/authors/:id', async (req, res) => {
+    const authorId = parseInt(req.params.id);
+    if (isNaN(authorId)) {
+        return res.status(400).json({ error: 'Invalid id' });
+    }
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', authorId);
+        request.input('name', req.body.name);
+        const sqlQuery = `UPDATE Author 
+                        SET Name = @name 
+                        OUTPUT INSERTED.* 
+                        WHERE AuthorID = @id`;
+        const result = await request.query(sqlQuery);
+        if (result.rowsAffected[0] === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(200).json(result.recordset[0]);
+    } catch (err) {
+        res.status(500).json({ error: 'Database error' });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.delete('/authors/:id', async (req, res) => {
+    const authorId = parseInt(req.params.id);
+    if (isNaN(authorId)) {
+        return res.status(400).json({ error: 'Invalid id' });
+    }
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', authorId);
+        const sqlQuery = `DELETE FROM Author 
+                WHERE AuthorID = @id`;
+        const result = await request.query(sqlQuery);
+        if (result.rowsAffected[0] === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(204).send();
+    } catch (err) {
+        res.status(500).json({ error: 'Database error' });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+//publisher
+app.get("/publisher", async(req, res) => {
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const sqlQuery = "SELECT PublisherID, Name FROM Publisher";
+        const request = connection.request();
+        const result = await request.query(sqlQuery);
+        res.json(result.recordset);
+    } catch(err){
+        console.error("DETAILED ERROR:", err);
+        res.status(500).json({ error: "Database error" });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+app.get('/publisher/:id', async(req, res) => {
+    const PublisherID = parseInt(req.params.id);
+    if (isNaN(PublisherID)) {
+        return res.status(400).json({ error: 'Invalid id'});
+    }
+
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', PublisherID);
+        const sqlQuery = "SELECT PublisherID, Name FROM Publisher WHERE PublisherID = @id";
+        const result = await request.query(sqlQuery);
+
+        if (result.recordset.length === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(200).json(result.recordset[0]);
+    } catch (err) {
+        console.error("DETAILED ERROR:", err);
+        res.status(500).json({ error: 'Database error'});
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.post("/publisher", async (req, res) => {
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input("id", req.body.publisherId);
+        request.input("name", req.body.name);
+        const sqlQuery = `INSERT INTO Publisher (PublisherID, Name)
+                        OUTPUT INSERTED.* 
+                        VALUES (@id, @name)`;
+        const result = await request.query(sqlQuery);
+        res.status(201).json(result.recordset[0]);
+    } catch (err) {
+        console.error("DETAILED ERROR:", err);
+        res.status(500).json({ error: "Database error" });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.put('/publisher/:id', async (req, res) => {
+    const PublisherID = parseInt(req.params.id);
+    if (isNaN(PublisherID)) {
+        return res.status(400).json({ error: 'Invalid id' });
+    }
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', PublisherID);
+        request.input('name', req.body.name);
+        const sqlQuery = `UPDATE Publisher 
+                        SET Name = @name 
+                        OUTPUT INSERTED.* 
+                        WHERE PublisherID = @id`;
+        const result = await request.query(sqlQuery);
+        if (result.rowsAffected[0] === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(200).json(result.recordset[0]);
+    } catch (err) {
+        res.status(500).json({ error: 'Database error' });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+app.delete('/publisher/:id', async (req, res) => {
+    const PublisherID = parseInt(req.params.id);
+    if (isNaN(PublisherID)) {
+        return res.status(400).json({ error: 'Invalid id' });
+    }
+    let connection;
+    try {
+        connection = await sql.connect(dbConfig);
+        const request = connection.request();
+        request.input('id', PublisherID);
+        const sqlQuery = `DELETE FROM Publisher 
+                WHERE PublisherID = @id`;
+        const result = await request.query(sqlQuery);
+        if (result.rowsAffected[0] === 0) {
+            return res.status(404).json({ error: 'Not found' });
+        }
+        res.status(204).send();
+    } catch (err) {
+        res.status(500).json({ error: 'Database error' });
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
 
 
 app.listen(3000, () => {
