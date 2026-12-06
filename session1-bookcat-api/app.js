@@ -24,12 +24,16 @@ app.post('/books', bookController.createBook);
 //app.put('/books/:isbn', bookCopyController.getAllBooksBytitle);
 
 //checkpoint 3//
-app.get("/authors", authorController.getAllAuthors)
-app.get('/authors/:id', authorController.getAuthorById)
-app.post("/authors", authorController.createAuthor)
-app.put('/authors/:id', authorController.updateAuthor)
-app.delete('/authors/:id', authorController.deleteAuthor)
+app.get("/authors", authorController.getAllAuthors);
+app.get('/authors/:id', authorController.getAuthorById);
+app.post("/authors", authorController.createAuthor);
+app.put('/authors/:id', authorController.updateAuthor);
+app.delete('/authors/:id', authorController.deleteAuthor);
 //end of session 6 code //
+
+//lab 11 //
+app.post('/books/:isbn/copies', bookCopyController.createCopy);
+// end of Lab 11
 
 app.get('/', (req, res) => {
     res.send('Welcome to the Book Category API');

@@ -1,9 +1,48 @@
 const Joi = require('joi');
 const bookCopyModel = require('../models/bookCopyModel');
+const bookmodel = require('../models/bookModel')
 const copySchema = Joi.object({
     isbn: Joi.string().length(10).required(),
     copyNo: Joi.number().integer().min(1).required(),
 });
+
+const addcopySchema = Joi.object({
+    isbn: Joi.string().length(10).required(),
+    copyNo: Joi.number().integer().min(1).max(255).required(),
+    rentalRate: Joi.number().min(2.5).required(),
+
+});
+
+
+//Fix it
+//Predict: 500
+//Explain: The getCopy returns a null value and does not return 409, and if the AddCopy tries to insert into the BookCopy for the missing book of 0000000099, The Server will reject it with a foreign key error, the catch block will then return a 500 instead of a 404.
+//Fix: To fix it, u add a Add const book = await bookmodel.getBookByIsbn(value.isbn); and a if (book === null) return res.status(404).json({ error: 'Not found'}); 
+// This is to check before at the start of the try block before checking.
+
+async function createCopy(req, res) {
+    const body = req.body || {};
+    const { error, value } = addcopySchema.validate({
+        isbn: req.params.isbn,
+        copyNo: body.copyNo,
+        rentalRate: body.rentalRate,
+    });
+    if (error) return res.status(400).json({ error: error.details[0].message });
+    try {
+        const book = await bookmodel.getBookByIsbn(value.isbn);
+        if (book === null) return res.status(404).json({ error: 'Not found'});
+
+        const existing = await bookCopyModel.getCopy(value.isbn, value.copyNo);
+        if (existing !== null) return res.status(409).json({ error: 'Copy already exisits '});
+
+        const copy = await bookCopyModel.addCopy(value.isbn, value.copyNo, value.rentalRate);
+        res.status(201).json(copy);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Database error' });
+    }
+    
+}
 
 async function getCopy(req, res) {
     try {
@@ -79,5 +118,4 @@ async function returnCopy (req, res) {
         }
 };
 
-
-module.exports = {rentCopy, returnCopy, getCopy, updateRate, deleteCopy};
+module.exports = {rentCopy, returnCopy, getCopy, updateRate, deleteCopy, createCopy};
